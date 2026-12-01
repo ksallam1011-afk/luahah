@@ -1,0 +1,99 @@
+---
+import { env } from "../../lib/cfenv.js";
+import AdminBase from "../../layouts/AdminBase.astro";
+import Icon from "../../components/Icon.astro";
+import { currentAdmin } from "../../lib/auth.js";
+import { hashPassword } from "../../lib/crypto.js";
+
+const admin = await currentAdmin(env, Astro.cookies);
+if (!admin) return Astro.redirect("/admin/login");
+
+let error = "";
+let success = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = String(form.get("action") || "");
+  const username = String(form.get("username") || "").trim();
+  const password = String(form.get("password") || "");
+
+  try {
+    if (action === "add") {
+      if (!username || password.length < 6) throw new Error("اسم المستخدم مطلوب وكلمة المرور 6 أحرف على الأقل");
+      await env.DB.prepare("INSERT INTO admins (username, password_hash) VALUES (?, ?)").bind(username, await hashPassword(password)).run();
+      success = "تمت إضافة المشرف";
+    } else if (action === "password") {
+      if (password.length < 6) throw new Error("كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+      await env.DB.prepare("UPDATE admins SET password_hash = ? WHERE id = ?").bind(await hashPassword(password), Number(form.get("id"))).run();
+      success = "تم تغيير كلمة المرور";
+    } else if (action === "delete") {
+      const id = Number(form.get("id"));
+      const rows = (await env.DB.prepare("SELECT COUNT(*) AS n FROM admins").all()).results as Array<{ n: number }>;
+      const count = rows[0]?.n ?? 0;
+      if (id === admin.id) throw new Error("لا يمكنك حذف حسابك الحالي");
+      if (count <= 1) throw new Error("يجب أن يبقى مشرف واحد على الأقل");
+      await env.DB.prepare("DELETE FROM admins WHERE id = ?").bind(id).run();
+      success = "تم حذف المشرف";
+    }
+  } catch (e) {
+    error = e instanceof Error ? e.message : "حدث خطأ";
+  }
+}
+
+const admins = (await env.DB.prepare("SELECT id, username, created_at FROM admins ORDER BY id").all()).results as Array<{
+  id: number;
+  username: string;
+  created_at: string;
+}>;
+---
+
+<AdminBase title="المشرفون">
+  <div class="mb-6">
+    <h1 class="section-title">إدارة المشرفين</h1>
+    <p class="section-sub">أضف مشرفين أو غيّر كلمات المرور. البيانات محفوظة بشكل مشفّر.</p>
+  </div>
+
+  {error && <div class="mb-4 rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-bold text-red-700">{error}</div>}
+  {success && <div class="mb-4 rounded-xl border border-green-300 bg-green-50 p-3 text-sm font-bold text-green-700">{success}</div>}
+
+  <div class="card overflow-hidden">
+    <table class="table-app">
+      <thead><tr><th>المشرف</th><th>تاريخ الإضافة</th><th>تغيير كلمة المرور</th><th></th></tr></thead>
+      <tbody>
+        {
+          admins.map((a) => (
+            <tr>
+              <td class="font-black">{a.username}{a.id === admin.id && <span class="chip chip-brand me-2">أنت</span>}</td>
+              <td class="text-xs text-muted" dir="ltr">{a.created_at}</td>
+              <td>
+                <form method="post" class="flex gap-2">
+                  <input type="hidden" name="action" value="password" />
+                  <input type="hidden" name="id" value={a.id} />
+                  <input class="field w-40" type="password" name="password" placeholder="كلمة جديدة" required minlength="6" />
+                  <button class="btn btn-soft btn-sm"><Icon name="check" size={14} /></button>
+                </form>
+              </td>
+              <td>
+                <form method="post" data-confirm="حذف هذا المشرف؟">
+                  <input type="hidden" name="action" value="delete" />
+                  <input type="hidden" name="id" value={a.id} />
+                  <button class="btn btn-danger btn-sm" disabled={admins.length <= 1 || a.id === admin.id}><Icon name="trash" size={14} /></button>
+                </form>
+              </td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <section class="card mt-6 p-5">
+    <h2 class="mb-4 font-black">إضافة مشرف جديد</h2>
+    <form method="post" class="grid gap-3 sm:grid-cols-3">
+      <input type="hidden" name="action" value="add" />
+      <label class="block"><span class="field-label">اسم المستخدم</span><input class="field" name="username" required /></label>
+      <label class="block"><span class="field-label">كلمة المرور</span><input class="field" type="password" name="password" required minlength="6" /></label>
+      <div class="flex items-end"><button class="btn btn-primary"><Icon name="plus" size={16} /> إضافة</button></div>
+    </form>
+  </section>
+</AdminBase>

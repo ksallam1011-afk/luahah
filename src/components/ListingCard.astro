@@ -1,0 +1,65 @@
+---
+import Icon from "./Icon.astro";
+import PlateVisual from "./PlateVisual.astro";
+import type { Listing } from "../lib/db.js";
+
+interface Props {
+  listing: Listing;
+  variant?: string;
+}
+const { listing, variant = "grid" } = Astro.props;
+const isWide = variant === "wide";
+const shape = isWide ? "wide" : listing.shape;
+---
+
+<article class:list={["card card-hover reveal flex h-full flex-col", { "sm:col-span-2": isWide }]}>
+  <div class="relative">
+    {
+      listing.featured === 1 && (
+        <span class="vip-badge">
+          <Icon name="sparkle" size={13} /> مميز
+        </span>
+      )
+    }
+    <PlateVisual
+      number={listing.plate_number}
+      city={listing.location}
+      shape={shape}
+      image={listing.plate_image}
+      class={isWide ? "py-6" : ""}
+    />
+  </div>
+
+  <div class="flex flex-1 flex-col gap-3 p-4">
+    <div class="flex items-center justify-between gap-2">
+      <span class="chip chip-brand">{listing.plate_type}</span>
+      {
+        listing.category && <span class="chip">{listing.category}</span>
+      }
+    </div>
+
+    <div class="flex items-center gap-1.5 text-sm text-muted">
+      <Icon name="map" size={15} />
+      <span>{listing.location || "غير محدد"}</span>
+    </div>
+
+    <div class="mt-auto grid grid-cols-2 gap-2 rounded-xl surface-2 p-3">
+      <div>
+        <div class="text-[0.72rem] text-muted">السوم الحالي</div>
+        <div class="mt-0.5 font-extrabold text-gold" dir="ltr">
+          {listing.current_bid.toLocaleString("en-US")} <span class="text-xs">ر.س</span>
+        </div>
+      </div>
+      <div class="border-e border-app pe-2">
+        <div class="text-[0.72rem] text-muted">السعر النهائي</div>
+        <div class="mt-0.5 font-extrabold text-brand" dir="ltr">
+          {listing.final_price.toLocaleString("en-US")} <span class="text-xs">ر.س</span>
+        </div>
+      </div>
+    </div>
+
+    <a href={`/listings/${listing.slug}`} class="btn btn-primary btn-block btn-sm">
+      تفاصيل <Icon name="chevron" size={15} />
+    </a>
+  </div>
+</article>

@@ -1,0 +1,62 @@
+---
+import { env } from "../lib/cfenv.js";
+import "@fontsource-variable/cairo";
+import "../styles/global.css";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import { getSetting } from "../lib/db.js";
+
+
+interface Props {
+  title?: string;
+  description?: string;
+  noIndex?: boolean;
+}
+const {
+  title,
+  description = await getSetting(env, "tagline", "منصة لعرض وبيع اللوحات المميزة"),
+  noIndex = false,
+} = Astro.props;
+
+const siteName = await getSetting(env, "site_name", "لوحات مميزة");
+const themeDefault = await getSetting(env, "theme_default", "light");
+const fullTitle = title ? `${title} | ${siteName}` : `${siteName} — سوق اللوحات المميزة`;
+const canonical = new URL(Astro.url.pathname, Astro.site || Astro.url).href;
+---
+
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme-default={themeDefault}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#1e613c" />
+    {noIndex && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      (function () {
+        var t = localStorage.getItem("luahah-theme");
+        if (!t) t = document.documentElement.dataset.themeDefault || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.classList.toggle("dark", t === "dark");
+        document.documentElement.dataset.theme = t;
+      })();
+    </script>
+  </head>
+  <body class="min-h-screen">
+    <Header />
+    <main class="mx-auto min-h-[60vh] max-w-7xl px-4 pb-10 pt-7">
+      <slot />
+    </main>
+    <Footer />
+    <script>
+      import "../scripts/app.js";
+    </script>
+  </body>
+</html>

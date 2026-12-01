@@ -1,0 +1,122 @@
+---
+import { env } from "../lib/cfenv.js";
+import "@fontsource-variable/cairo";
+import "../styles/global.css";
+import Icon from "../components/Icon.astro";
+import { currentAdmin } from "../lib/auth.js";
+import { countByStatus } from "../lib/listings.js";
+import { getSetting } from "../lib/db.js";
+
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+const admin = await currentAdmin(env, Astro.cookies);
+const counts = await countByStatus(env);
+const brand = await getSetting(env, "brand", "luahah.sa");
+const path = Astro.url.pathname;
+
+const nav = [
+  { href: "/admin", label: "نظرة عامة", icon: "home", match: path === "/admin" },
+  { href: "/admin/listings", label: "الإعلانات", icon: "file", match: path.startsWith("/admin/listings"), badge: counts.pending },
+  { href: "/admin/sections", label: "الأقسام", icon: "tag", match: path === "/admin/sections" },
+  { href: "/admin/settings", label: "إعدادات الموقع", icon: "settings", match: path === "/admin/settings" },
+  { href: "/admin/admins", label: "المشرفون", icon: "users", match: path === "/admin/admins" },
+];
+---
+
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{title} — لوحة المشرف</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      (function () {
+        var t = localStorage.getItem("luahah-theme");
+        if (!t) t = "light";
+        document.documentElement.classList.toggle("dark", t === "dark");
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="flex min-h-screen">
+      <!-- الشريط الجانبي -->
+      <aside class="hidden w-64 shrink-0 border-e border-app surface lg:block">
+        <div class="sticky top-0 flex h-screen flex-col p-4">
+          <a href="/admin" class="mb-6 flex items-center gap-2 px-2">
+            <span class="grid h-10 w-10 place-items-center rounded-xl bg-brand-600 text-lg font-black text-white">ل</span>
+            <div class="leading-tight">
+              <div class="text-sm font-black text-brand-600 dark:text-brand-400">لوحة المشرف</div>
+              <div class="text-[0.7rem] text-muted" dir="ltr">{brand}</div>
+            </div>
+          </a>
+
+          <nav class="space-y-1">
+            {
+              nav.map((item) => (
+                <a href={item.href} class:list={["drawer-link", { "is-active": item.match }]}>
+                  <span class="flex items-center gap-2">
+                    <Icon name={item.icon} size={18} />
+                    {item.label}
+                  </span>
+                  {(item.badge || 0) > 0 && (
+                    <span class="rounded-full bg-red-500 px-2 py-0.5 text-[0.7rem] font-black text-white">{item.badge}</span>
+                  )}
+                </a>
+              ))
+            }
+          </nav>
+
+          <div class="mt-auto space-y-2">
+            <a href="/" target="_blank" class="drawer-link">
+              <span class="flex items-center gap-2"><Icon name="eye" size={18} /> زيارة الموقع</span>
+            </a>
+            <button type="button" data-theme-toggle class="drawer-link w-full text-start">
+              <span class="flex items-center gap-2"><Icon name="moon" size={18} /> تبديل الوضع</span>
+            </button>
+            <form method="post" action="/admin/logout">
+              <button type="submit" class="drawer-link w-full text-start">
+                <span class="flex items-center gap-2"><Icon name="logout" size={18} /> خروج ({admin?.username})</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </aside>
+
+      <div class="min-w-0 flex-1">
+        <!-- شريط علوي للموبايل -->
+        <div class="flex items-center justify-between border-b border-app surface p-3 lg:hidden">
+          <span class="flex items-center gap-2 font-black">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-white">ل</span>
+            {title}
+          </span>
+          <a href="/" class="btn btn-outline btn-sm">الموقع</a>
+        </div>
+
+        <!-- تنقل الموبايل -->
+        <nav class="no-scrollbar flex gap-2 overflow-x-auto border-b border-app surface p-3 lg:hidden">
+          {
+            nav.map((item) => (
+              <a href={item.href} class:list={["chip shrink-0", item.match && "chip-brand"]}>
+                {item.label}
+                {(item.badge || 0) > 0 && <span class="rounded-full bg-red-500 px-1.5 text-[0.65rem] text-white">{item.badge}</span>}
+              </a>
+            ))
+          }
+        </nav>
+
+        <div class="mx-auto max-w-6xl p-5 sm:p-8">
+          <slot />
+        </div>
+      </div>
+    </div>
+
+    <script>
+      import "../scripts/app.js";
+    </script>
+  </body>
+</html>

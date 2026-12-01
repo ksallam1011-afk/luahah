@@ -1,0 +1,157 @@
+---
+import { env } from "../../lib/cfenv.js";
+import AdminBase from "../../layouts/AdminBase.astro";
+import Icon from "../../components/Icon.astro";
+import { currentAdmin } from "../../lib/auth.js";
+import { getSections } from "../../lib/db.js";
+
+if (!(await currentAdmin(env, Astro.cookies))) return Astro.redirect("/admin/login");
+
+let error = "";
+let success = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = String(form.get("action") || "");
+  const text = (k: string) => String(form.get(k) || "").trim();
+
+  try {
+    if (action === "add") {
+      const slug = text("slug").toLowerCase().replace(/[^a-z0-9-]/g, "-");
+      if (!slug || !text("name")) throw new Error("اسم القسم والمعرّف مطلوبان");
+      await env.DB.prepare(
+        `INSERT INTO sections (slug, name, description, icon, display_mode, parent, order_index, active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+      ).bind(slug, text("name"), text("description"), text("icon") || "plate", text("display_mode") || "grid", text("parent") || "", Number(text("order_index") || 0)).run();
+      success = "تمت إضافة القسم";
+    } else if (action === "update") {
+      await env.DB.prepare(
+        `UPDATE sections SET name = ?, description = ?, icon = ?, display_mode = ?, parent = ?, order_index = ?
+         WHERE slug = ?`,
+      ).bind(text("name"), text("description"), text("icon") || "plate", text("display_mode") || "grid", text("parent") || "", Number(text("order_index") || 0), text("slug")).run();
+      success = "تم حفظ القسم";
+    } else if (action === "toggle") {
+      await env.DB.prepare("UPDATE sections SET active = CASE WHEN active = 1 THEN 0 ELSE 1 END WHERE slug = ?").bind(text("slug")).run();
+      success = "تم تغيير حالة القسم";
+    } else if (action === "delete") {
+      const used = (await env.DB.prepare("SELECT COUNT(*) AS n FROM listings WHERE section = ?").bind(text("slug")).all()).results as Array<{ n: number }>;
+      if (used[0]?.n > 0) throw new Error("لا يمكن حذف قسم يحتوي على إعلانات — عطّله بدلاً من ذلك");
+      await env.DB.prepare("DELETE FROM sections WHERE slug = ?").bind(text("slug")).run();
+      success = "تم حذف القسم";
+    }
+  } catch (e) {
+    error = e instanceof Error ? e.message : "حدث خطأ";
+  }
+}
+
+const sections = await getSections(env, false);
+const icons = ["plate", "car", "truck", "cars", "wide", "square", "tag", "sparkle"];
+---
+
+<AdminBase title="إدارة الأقسام">
+  <div class="mb-6">
+    <h1 class="section-title">إدارة الأقسام وطرق العرض</h1>
+    <p class="section-sub">تحكّم في أقسام النقل والخصوصي وترتيبها وطريقة عرض لوحاتها.</p>
+  </div>
+
+  {error && <div class="mb-4 rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-bold text-red-700">{error}</div>}
+  {success && <div class="mb-4 rounded-xl border border-green-300 bg-green-50 p-3 text-sm font-bold text-green-700">{success}</div>}
+
+  <div class="card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="table-app">
+        <thead>
+          <tr>
+            <th>القسم</th>
+            <th>المعرّف</th>
+            <th>الأب</th>
+            <th>طريقة العرض</th>
+            <th>الترتيب</th>
+            <th>الحالة</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            sections.map((s) => (
+              <tr>
+                <td>
+                  <form method="post" class="flex min-w-64 flex-wrap items-center gap-2">
+                    <input type="hidden" name="action" value="update" />
+                    <input type="hidden" name="slug" value={s.slug} />
+                    <input class="field w-28" name="name" value={s.name} />
+                    <input class="field w-32" name="description" value={s.description} title="الوصف" />
+                    <select class="field w-24" name="parent" title="القسم الأب">
+                      <option value="">—</option>
+                      {
+                        sections.filter((x) => !x.parent && x.slug !== s.slug).map((x) => (
+                          <option value={x.slug} selected={s.parent === x.slug}>{x.name}</option>
+                        ))
+                      }
+                    </select>
+                    <select class="field w-24" name="display_mode" title="طريقة العرض">
+                      <option value="grid" selected={s.display_mode === "grid"}>شبكة</option>
+                      <option value="wide" selected={s.display_mode === "wide"}>عريضة</option>
+                      <option value="square" selected={s.display_mode === "square"}>مربعة</option>
+                    </select>
+                    <select class="field w-24" name="icon" title="الأيقونة">
+                      {icons.map((i) => <option value={i} selected={s.icon === i}>{i}</option>)}
+                    </select>
+                    <input class="field w-14" type="number" name="order_index" value={s.order_index} title="الترتيب" />
+                    <button class="btn btn-primary btn-sm" title="حفظ"><Icon name="check" size={14} /></button>
+                  </form>
+                </td>
+                <td dir="ltr" class="text-xs text-muted">{s.slug}</td>
+                <td>{s.parent || "—"}</td>
+                <td>{s.display_mode}</td>
+                <td dir="ltr">{s.order_index}</td>
+                <td>
+                  <span class:list={["chip", s.active ? "chip-green" : "chip-red"]}>
+                    {s.active ? "مفعّل" : "معطّل"}
+                  </span>
+                </td>
+                <td>
+                  <div class="flex flex-wrap gap-1.5">
+                    <form method="post" data-confirm="تغيير حالة القسم؟">
+                      <input type="hidden" name="action" value="toggle" />
+                      <input type="hidden" name="slug" value={s.slug} />
+                      <button class="btn btn-soft btn-sm" title="تفعيل/تعطيل"><Icon name="eye" size={14} /></button>
+                    </form>
+                    <form method="post" data-confirm="حذف القسم؟">
+                      <input type="hidden" name="action" value="delete" />
+                      <input type="hidden" name="slug" value={s.slug} />
+                      <button class="btn btn-danger btn-sm" title="حذف"><Icon name="trash" size={14} /></button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <section class="card mt-6 p-5">
+    <h2 class="mb-4 font-black">إضافة قسم جديد</h2>
+    <form method="post" class="grid gap-3 sm:grid-cols-2">
+      <input type="hidden" name="action" value="add" />
+      <label class="block"><span class="field-label">اسم القسم</span><input class="field" name="name" required placeholder="مثال: نقل خماسي" /></label>
+      <label class="block"><span class="field-label">المعرّف (إنجليزي)</span><input class="field" name="slug" required placeholder="transport-5" dir="ltr" /></label>
+      <label class="block sm:col-span-2"><span class="field-label">الوصف</span><input class="field" name="description" placeholder="وصف مختصر للقسم" /></label>
+      <label class="block"><span class="field-label">القسم الأب</span>
+        <select class="field" name="parent">
+          <option value="">قسم رئيسي</option>
+          {sections.filter((x) => !x.parent).map((x) => <option value={x.slug}>{x.name}</option>)}
+        </select>
+      </label>
+      <label class="block"><span class="field-label">طريقة العرض</span>
+        <select class="field" name="display_mode">
+          <option value="grid">شبكة</option><option value="wide">عريضة</option><option value="square">مربعة</option>
+        </select>
+      </label>
+      <label class="block"><span class="field-label">الترتيب</span><input class="field" type="number" name="order_index" value="0" /></label>
+      <div class="flex items-end"><button class="btn btn-primary"><Icon name="plus" size={16} /> إضافة</button></div>
+    </form>
+  </section>
+</AdminBase>

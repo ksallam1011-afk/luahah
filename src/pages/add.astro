@@ -1,0 +1,223 @@
+---
+import { env } from "../lib/cfenv.js";
+import Base from "../layouts/Base.astro";
+import Icon from "../components/Icon.astro";
+import { getSections } from "../lib/db.js";
+import { createListing } from "../lib/listings.js";
+import { saveUpload } from "../lib/media.js";
+
+const sections = await getSections(env);
+let error = "";
+let fieldValues: Record<string, string> = {};
+
+if (Astro.request.method === "POST") {
+  try {
+    const form = await Astro.request.formData();
+    const text = (key: string) => String(form.get(key) || "").trim();
+    fieldValues = Object.fromEntries(
+      ["plate_number", "section", "category", "shape", "current_bid", "final_price", "location", "phone", "operator", "number_location", "notes"]
+        .map((key) => [key, text(key)]),
+    );
+
+    const section = sections.find((s) => s.slug === text("section"));
+    if (!text("plate_number")) throw new Error("رقم اللوحة مطلوب");
+    if (!section) throw new Error("اختر نوع اللوحة");
+    if (!text("location")) throw new Error("موقع اللوحة مطلوب");
+    if (!/^\d{9,15}$/.test(text("phone").replace(/[\s+-]/g, ""))) {
+      throw new Error("أدخل رقم جوال صحيح");
+    }
+    const currentBid = Number(text("current_bid") || 0);
+    const finalPrice = Number(text("final_price") || 0);
+    if (Number.isNaN(currentBid) || currentBid < 0) throw new Error("السوم الحالي غير صالح");
+    if (Number.isNaN(finalPrice) || finalPrice <= 0) throw new Error("السعر النهائي غير صالح");
+
+    if (!(form.get("ownership_form") instanceof File) || (form.get("ownership_form") as File).size === 0) {
+      throw new Error("صورة استمارة اللوحة مطلوبة لإثبات الملكية");
+    }
+    if (!(form.get("operator_proof") instanceof File) || (form.get("operator_proof") as File).size === 0) {
+      throw new Error("صورة إثبات ملكية الرقم من شركة التشغيل مطلوبة");
+    }
+
+    const plateImage = await saveUpload(env, form.get("plate_image"), "plates");
+    const ownershipForm = await saveUpload(env, form.get("ownership_form"), "private");
+    const operatorProof = await saveUpload(env, form.get("operator_proof"), "private");
+
+    const result = await createListing(env, {
+      plate_number: text("plate_number"),
+      plate_type: section.name,
+      category: text("category"),
+      section: section.slug,
+      shape: text("shape") === "square" ? "square" : "wide",
+      current_bid: currentBid,
+      final_price: finalPrice,
+      location: text("location"),
+      plate_image: plateImage,
+      phone: text("phone"),
+      ownership_form: ownershipForm,
+      operator: text("operator"),
+      number_location: text("number_location"),
+      operator_proof: operatorProof,
+      notes: text("notes"),
+    });
+
+    return Astro.redirect(`/manage/${result.token}?created=1`);
+  } catch (e) {
+    error = e instanceof Error ? e.message : "حدث خطأ أثناء الإضافة، حاول مرة أخرى.";
+  }
+}
+
+const val = (key: string) => fieldValues[key] || "";
+---
+
+<Base title="أضف لوحتك" description="أضف لوحتك للبيع بسهولة — ستُراجع من المشرف قبل النشر">
+  <div class="mx-auto max-w-4xl">
+    <nav class="mb-5 flex items-center gap-1.5 text-xs text-muted">
+      <a href="/" class="hover:text-brand">الرئيسية</a>
+      <Icon name="chevron" size={12} />
+      <span>أضف لوحتك</span>
+    </nav>
+
+    <div class="mb-6">
+      <h1 class="section-title">أضف لوحتك للبيع</h1>
+      <p class="section-sub">عبّئ البيانات التالية. لن يُنشر الإعلان إلا بعد موافقة المشرف.</p>
+    </div>
+
+    <div class="mb-5 flex items-start gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-900 dark:border-brand-800 dark:bg-surface-2 dark:text-brand-200">
+      <Icon name="shield" size={20} class="mt-0.5 shrink-0" />
+      <p>
+        <strong>خصوصيتك أولاً:</strong> رقم الجوال وصورة الاستمارة وبيانات شركة التشغيل ومستندات إثبات الملكية
+        تُحفظ في قسم خاص بالمشرفين فقط، ولا تظهر للزوار إطلاقاً.
+      </p>
+    </div>
+
+    {error && (
+      <div class="mb-5 rounded-xl border border-red-300 bg-red-50 p-4 text-sm font-bold text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300" role="alert">
+        {error}
+      </div>
+    )}
+
+    <form method="post" enctype="multipart/form-data" class="space-y-5">
+      <!-- البيانات العامة -->
+      <section class="card p-5 sm:p-6">
+        <h2 class="mb-5 flex items-center gap-2 text-lg font-black">
+          <Icon name="plate" size={20} class="text-brand" /> بيانات اللوحة (تظهر للعامة)
+        </h2>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="block">
+            <span class="field-label">رقم اللوحة *</span>
+            <input class="field" name="plate_number" value={val("plate_number")} required placeholder="مثال: 1234" />
+          </label>
+
+          <label class="block">
+            <span class="field-label">نوع اللوحة *</span>
+            <select class="field" name="section" required>
+              <option value="">اختر النوع</option>
+              {
+                sections.map((s) => (
+                  <option value={s.slug} selected={val("section") === s.slug}>
+                    {s.name}
+                  </option>
+                ))
+              }
+            </select>
+          </label>
+
+          <label class="block">
+            <span class="field-label">تصنيف اللوحة</span>
+            <input class="field" name="category" value={val("category")} placeholder="مثال: مميزة، عادية، رياضية" list="categories" />
+            <datalist id="categories">
+              <option value="مميزة"></option>
+              <option value="عادية"></option>
+              <option value="رياضية"></option>
+              <option value="قديمة"></option>
+            </datalist>
+          </label>
+
+          <label class="block">
+            <span class="field-label">شكل العرض</span>
+            <select class="field" name="shape">
+              <option value="wide" selected={val("shape") !== "square"}>عريضة</option>
+              <option value="square" selected={val("shape") === "square"}>مربعة</option>
+            </select>
+          </label>
+
+          <label class="block">
+            <span class="field-label">السوم الحالي (ر.س) *</span>
+            <input class="field" type="number" min="0" name="current_bid" value={val("current_bid")} required placeholder="0" />
+          </label>
+
+          <label class="block">
+            <span class="field-label">السعر النهائي المطلوب (ر.س) *</span>
+            <input class="field" type="number" min="1" name="final_price" value={val("final_price")} required placeholder="3500" />
+          </label>
+
+          <label class="block sm:col-span-2">
+            <span class="field-label">موقع اللوحة *</span>
+            <input class="field" name="location" value={val("location")} required placeholder="مثال: المدينة المنورة" />
+          </label>
+
+          <label class="block sm:col-span-2">
+            <span class="field-label">صورة اللوحة (اختيارية)</span>
+            <input class="field" type="file" name="plate_image" accept="image/jpeg,image/png,image/webp,image/gif" />
+            <span class="mt-1 block text-xs text-muted">إن لم ترفع صورة، سيُعرض رسم توضيحي للوحة.</span>
+          </label>
+
+          <label class="block sm:col-span-2">
+            <span class="field-label">ملاحظات إضافية</span>
+            <textarea class="field" name="notes" placeholder="أي تفاصيل تريد إضافتها...">{val("notes")}</textarea>
+          </label>
+        </div>
+      </section>
+
+      <!-- البيانات الخاصة -->
+      <section class="card border-brand-200 p-5 dark:border-brand-800 sm:p-6">
+        <h2 class="mb-2 flex items-center gap-2 text-lg font-black">
+          <Icon name="shield" size={20} class="text-brand" /> بيانات الملكية (للمشرف فقط)
+        </h2>
+        <p class="mb-5 text-sm text-muted">هذه الحقول لا تظهر للعامة أبداً.</p>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="block">
+            <span class="field-label">رقم الجوال *</span>
+            <input class="field" type="tel" dir="ltr" name="phone" value={val("phone")} required placeholder="05xxxxxxxx" />
+          </label>
+
+          <label class="block">
+            <span class="field-label">شركة تشغيل الرقم *</span>
+            <select class="field" name="operator" required>
+              <option value="">اختر الشركة</option>
+              <option value="stc" selected={val("operator") === "stc"}> stc</option>
+              <option value="mobily" selected={val("operator") === "mobily"}>mobily</option>
+              <option value="orange" selected={val("operator") === "orange"}>orange</option>
+              <option value="du" selected={val("operator") === "du"}>du</option>
+              <option value="other" selected={val("operator") === "other"}>أخرى</option>
+            </select>
+          </label>
+
+          <label class="block sm:col-span-2">
+            <span class="field-label">موقع الرقم *</span>
+            <input class="field" name="number_location" value={val("number_location")} required placeholder="مثال: الرياض" />
+          </label>
+
+          <label class="block sm:col-span-2">
+            <span class="field-label">صورة استمارة اللوحة لإثبات الملكية *</span>
+            <input class="field" type="file" name="ownership_form" accept="image/jpeg,image/png,image/webp,image/gif" required />
+          </label>
+
+          <label class="block sm:col-span-2">
+            <span class="field-label">صورة إثبات ملكية الرقم من شركة التشغيل *</span>
+            <input class="field" type="file" name="operator_proof" accept="image/jpeg,image/png,image/webp,image/gif" required />
+          </label>
+        </div>
+      </section>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="submit" class="btn btn-primary btn-lg">
+          <Icon name="plus" size={18} /> إرسال الإعلان للمراجعة
+        </button>
+        <a href="/" class="btn btn-soft">إلغاء</a>
+      </div>
+    </form>
+  </div>
+</Base>

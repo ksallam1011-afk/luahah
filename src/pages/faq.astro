@@ -1,0 +1,39 @@
+---
+import { env } from "../lib/cfenv.js";
+import Base from "../layouts/Base.astro";
+import Icon from "../components/Icon.astro";
+import { getSetting } from "../lib/db.js";
+
+let faqs: string[][] = [];
+try {
+  const raw = await getSetting(env, "faq_json", "[]");
+  const parsed = JSON.parse(raw);
+  if (Array.isArray(parsed)) faqs = parsed.filter((x) => Array.isArray(x) && x.length >= 2);
+} catch {
+  faqs = [];
+}
+---
+
+<Base title="الأسئلة الشائعة">
+  <div class="mx-auto max-w-3xl">
+    <h1 class="section-title mb-6">الأسئلة الشائعة</h1>
+    <div class="space-y-3">
+      {
+        faqs.map(([question, answer]) => (
+          <details class="card group p-0">
+            <summary class="flex cursor-pointer items-center justify-between gap-3 p-5 font-black">
+              <span>{question}</span>
+              <Icon name="chevron" size={18} class="shrink-0 text-brand transition-transform group-open:rotate-90" />
+            </summary>
+            <div class="border-t border-app px-5 py-4 text-sm leading-relaxed text-muted">{answer}</div>
+          </details>
+        ))
+      }
+      {
+        !faqs.length && (
+          <div class="card p-8 text-center text-muted">لا توجد أسئلة حالياً.</div>
+        )
+      }
+    </div>
+  </div>
+</Base>

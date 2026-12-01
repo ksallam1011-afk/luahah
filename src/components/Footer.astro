@@ -1,0 +1,60 @@
+---
+import { env } from "../lib/cfenv.js";
+import Icon from "./Icon.astro";
+import { getSetting } from "../lib/db.js";
+
+const brand = await getSetting(env, "brand", "luahah.sa");
+const siteName = await getSetting(env, "site_name", "لوحات مميزة");
+const year = new Date().getFullYear();
+---
+
+<footer class="mt-16 border-t border-app surface-2">
+  <div class="mx-auto max-w-7xl px-4 py-10">
+    <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <div class="mb-3 flex items-center gap-2">
+          <span class="grid h-9 w-9 place-items-center rounded-lg bg-brand-600 text-lg font-black text-white">ل</span>
+          <span class="font-black text-brand-600 dark:text-brand-400">{siteName}</span>
+        </div>
+        <p class="text-sm leading-relaxed text-muted">
+          سوق متخصص في عرض وبيع اللوحات المميزة. أضف لوحتك بسهولة، وتصفّح حسب النوع والسعر والموقع.
+        </p>
+      </div>
+
+      <div>
+        <h3 class="mb-3 text-sm font-black">تصفّح</h3>
+        <ul class="space-y-2 text-sm text-muted">
+          <li><a class="hover:text-brand" href="/listings">كل اللوحات</a></li>
+          <li><a class="hover:text-brand" href="/sections/transport">لوحات النقل</a></li>
+          <li><a class="hover:text-brand" href="/sections/private">لوحات خصوصي</a></li>
+          <li><a class="hover:text-brand" href="/add">أضف لوحتك</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h3 class="mb-3 text-sm font-black">المساعدة</h3>
+        <ul class="space-y-2 text-sm text-muted">
+          <li><a class="hover:text-brand" href="/faq">الأسئلة الشائعة</a></li>
+          <li><a class="hover:text-brand" href="/commission">دفع العمولة</a></li>
+          <li><a class="hover:text-brand" href="/terms">الشروط والقوانين</a></li>
+          <li><a class="hover:text-brand" href="/privacy">الخصوصية</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h3 class="mb-3 text-sm font-black">تواصل معنا</h3>
+        <div class="flex flex-wrap gap-2">
+          <a href="/listings" class="social-icon" aria-label="واتساب"><Icon name="whatsapp" size={18} /></a>
+          <a href="/faq" class="social-icon" aria-label="إنستغرام"><Icon name="instagram" size={18} /></a>
+          <a href="/about" class="social-icon" aria-label="عن المنصة"><Icon name="info" size={18} /></a>
+        </div>
+        <p class="mt-3 text-xs text-muted" dir="ltr">{brand}</p>
+      </div>
+    </div>
+
+    <div class="mt-8 flex flex-col items-center justify-between gap-2 border-t border-app pt-5 text-xs text-muted sm:flex-row">
+      <p>© {year} {siteName}. جميع الحقوق محفوظة.</p>
+      <p class="flex items-center gap-1"><Icon name="shield" size={14} /> بياناتك الخاصة محمية ولا تُعرض للعامة</p>
+    </div>
+  </div>
+</footer>

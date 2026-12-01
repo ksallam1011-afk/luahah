@@ -1,0 +1,62 @@
+---
+import { env } from "../../lib/cfenv.js";
+import Base from "../../layouts/Base.astro";
+import Icon from "../../components/Icon.astro";
+import FilterBar from "../../components/FilterBar.astro";
+import ListingCard from "../../components/ListingCard.astro";
+import { getSections } from "../../lib/db.js";
+import { queryListings, distinctLocations } from "../../lib/listings.js";
+
+const q = Astro.url.searchParams.get("q") || "";
+const section = Astro.url.searchParams.get("section") || "";
+const shape = Astro.url.searchParams.get("shape") || "";
+const location = Astro.url.searchParams.get("location") || "";
+const minPrice = Astro.url.searchParams.get("minPrice") || "";
+const maxPrice = Astro.url.searchParams.get("maxPrice") || "";
+const sort = (Astro.url.searchParams.get("sort") || "newest") as "newest";
+
+const values = { q, section, shape, location, minPrice, maxPrice, sort };
+const listings = await queryListings(env, {
+  status: "approved",
+  section: section || undefined,
+  shape: shape || undefined,
+  location: location || undefined,
+  q: q || undefined,
+  minPrice: minPrice ? Number(minPrice) : undefined,
+  maxPrice: maxPrice ? Number(maxPrice) : undefined,
+  sort,
+});
+const sections = (await getSections(env)).filter((s) => s.parent !== "" || s.slug === "transport" || s.slug === "private");
+const locations = await distinctLocations(env);
+---
+
+<Base title="كل اللوحات" description="تصفّح كل اللوحات المميزة حسب النوع والقسم والسعر والموقع">
+  <div class="mb-6">
+    <nav class="mb-3 flex items-center gap-1.5 text-xs text-muted">
+      <a href="/" class="hover:text-brand">الرئيسية</a>
+      <Icon name="chevron" size={12} />
+      <span>اللوحات</span>
+    </nav>
+    <h1 class="section-title">كل اللوحات المعروضة</h1>
+    <p class="section-sub">{listings.length} لوحة مطابقة لبحثك</p>
+  </div>
+
+  <FilterBar sections={sections} locations={locations} values={values} />
+
+  <div class="mt-6">
+    {
+      listings.length ? (
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {listings.map((listing) => <ListingCard listing={listing} />)}
+        </div>
+      ) : (
+        <div class="card p-12 text-center">
+          <Icon name="search" size={42} class="mx-auto text-muted" />
+          <p class="mt-3 text-lg font-black">لا توجد نتائج</p>
+          <p class="mt-1 text-sm text-muted">جرّب تغيير الفلاتر أو ابحث برقم آخر.</p>
+          <a href="/listings" class="btn btn-soft mt-4">إعادة ضبط البحث</a>
+        </div>
+      )
+    }
+  </div>
+</Base>

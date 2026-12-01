@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "luahah",
+  "compatibility_date": "2026-11-21",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist/client",
+    "not_found_handling": "single-page-application"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "SESSION",
+      "id": "3784db470d314cf3993d39305565dd77"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "luahah-db",
+      "database_id": "c26cec6c-9b71-490d-91d7-255cd87776c8"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

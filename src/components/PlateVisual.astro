@@ -1,0 +1,51 @@
+---
+import { plateImageUrl } from "../lib/media.js";
+
+interface Props {
+  number: string;
+  city?: string;
+  shape?: string;
+  image?: string;
+  compact?: boolean;
+  class?: string;
+}
+const {
+  number,
+  city = "",
+  shape = "wide",
+  image = "",
+  compact = false,
+  class: cls = "",
+} = Astro.props;
+
+const isSquare = shape === "square";
+const shown = (number || "—").toUpperCase();
+const label = city || "السعودية";
+---
+
+<div class:list={["plate-wrap", cls]}>
+  {
+    image ? (
+      <img
+        src={plateImageUrl(image)}
+        alt={`صورة اللوحة ${number}`}
+        loading="lazy"
+        class:list={["max-h-full max-w-full object-contain", compact ? "h-20" : "h-28"]}
+      />
+    ) : (
+      <div class:list={["plate", isSquare ? "plate--square" : "plate--wide"]}>
+        <div class="plate__country">
+          <span>🇸🇦</span>
+          <span style="writing-mode: vertical-rl; letter-spacing: 1px;">KSA</span>
+          <span>🇸🇦</span>
+        </div>
+        <div class="plate__body">
+          <span class="plate__emblem" aria-hidden="true">🌴</span>
+          <span class="plate__digits">{shown}</span>
+          <span class="plate__letters">{label}</span>
+          <span class="plate__code">KSA · LUAH</span>
+        </div>
+      </div>
+    )
+  }
+</div>

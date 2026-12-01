@@ -1,0 +1,16 @@
+---
+import Base from "../layouts/Base.astro";
+import Icon from "../components/Icon.astro";
+---
+
+<Base title="التنبيهات" noIndex>
+  <div class="mx-auto max-w-2xl">
+    <h1 class="section-title mb-6">التنبيهات</h1>
+    <div class="card p-10 text-center">
+      <Icon name="bell" size={44} class="mx-auto text-muted" />
+      <p class="mt-4 font-black">لا توجد تنبيهات حالياً</p>
+      <p class="mt-2 text-sm text-muted">تابعنا على السوشيال لتصلك اللوحات الجديدة أولاً.</p>
+      <a href="/" class="btn btn-primary mt-5">العودة للرئيسية</a>
+    </div>
+  </div>
+</Base>

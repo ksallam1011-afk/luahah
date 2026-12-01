@@ -1,0 +1,45 @@
+---
+import { env } from "../lib/cfenv.js";
+import Base from "../layouts/Base.astro";
+import Icon from "../components/Icon.astro";
+import { getSetting } from "../lib/db.js";
+
+const text = await getSetting(env, "privacy_text", "");
+const hidden = [
+  ["phone", "رقم الجوال", "لا يظهر للزوار — للمشرفين فقط."],
+  ["file", "صورة استمارة اللوحة", "محفوظة في قسم خاص ولا تُعرض للعامة."],
+  ["shield", "بيانات شركة التشغيل", "تُستخدم للمراجعة فقط."],
+  ["file", "إثبات ملكية الرقم", "محفوظ لدى المشرفين ولا يُعرض إطلاقاً."],
+];
+---
+
+<Base title="سياسة الخصوصية">
+  <div class="mx-auto max-w-3xl">
+    <h1 class="section-title mb-2">سياسة الخصوصية</h1>
+    <p class="mb-6 text-sm text-muted">حماية بياناتك أولوية في المنصة</p>
+
+    <div class="mb-6 grid gap-3 sm:grid-cols-2">
+      {
+        hidden.map(([icon, label, desc]) => (
+          <div class="card flex items-start gap-3 p-4">
+            <Icon name={icon} size={20} class="mt-0.5 shrink-0 text-brand" />
+            <div>
+              <div class="text-sm font-black">{label}</div>
+              <div class="mt-1 text-xs text-muted">{desc}</div>
+            </div>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="card p-6 leading-loose text-muted sm:p-8">
+      <p class="whitespace-pre-line">{text}</p>
+      <hr class="my-6 border-app" />
+      <h2 class="mb-2 font-black text-[var(--text)]">حق الحذف</h2>
+      <p class="text-sm">
+        يمكنك حذف إعلانك وكل المستندات المرتبطة به من السيرفر في أي وقت عبر رابط «إدارة إعلاني» الذي يصلك بعد الإضافة،
+        أو عبر المشرفين. الحذف نهائي ولا يمكن التراجع عنه.
+      </p>
+    </div>
+  </div>
+</Base>

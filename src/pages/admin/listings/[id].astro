@@ -1,0 +1,220 @@
+---
+import { env } from "../../../lib/cfenv.js";
+import AdminBase from "../../../layouts/AdminBase.astro";
+import Icon from "../../../components/Icon.astro";
+import PlateVisual from "../../../components/PlateVisual.astro";
+import { currentAdmin } from "../../../lib/auth.js";
+import { getListing, setStatus, updateListing, removeListing } from "../../../lib/listings.js";
+import { getSection, type ListingStatus } from "../../../lib/db.js";
+import { privateImageUrl } from "../../../lib/media.js";
+
+const admin = await currentAdmin(env, Astro.cookies);
+if (!admin) return Astro.redirect("/admin/login");
+
+const id = Number(Astro.params.id);
+let error = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const action = String(form.get("action") || "");
+  const listing = await getListing(env, id);
+  if (!listing) return Astro.redirect("/admin/listings");
+
+  if (action === "delete") {
+    await removeListing(env, listing);
+    return Astro.redirect("/admin/listings");
+  }
+  if (["approve", "reject", "sold", "expired", "pending"].includes(action)) {
+    const map: Record<string, ListingStatus> = {
+      approve: "approved",
+      reject: "rejected",
+      sold: "sold",
+      expired: "expired",
+      pending: "pending",
+    };
+    await setStatus(env, id, map[action], admin.username);
+    return Astro.redirect(Astro.url.pathname);
+  }
+  if (action === "feature") {
+    await updateListing(env, id, { featured: listing.featured ? 0 : 1 });
+    return Astro.redirect(Astro.url.pathname);
+  }
+}
+
+const listing = await getListing(env, id);
+if (!listing) return Astro.redirect("/admin/listings");
+const section = await getSection(env, listing.section);
+const created = new Date(listing.created_at.replace(" ", "T") + "Z").toLocaleString("ar-SA");
+const statusChip: Record<string, string> = {
+  pending: "chip-amber",
+  approved: "chip-green",
+  rejected: "chip-red",
+  sold: "chip-green",
+  expired: "chip-red",
+};
+const statusLabel: Record<string, string> = {
+  pending: "قيد المراجعة",
+  approved: "منشور",
+  rejected: "مرفوض",
+  sold: "مباع",
+  expired: "منتهي",
+};
+---
+
+<AdminBase title={`مراجعة لوحة ${listing.plate_number}`}>
+  <nav class="mb-5 flex items-center gap-1.5 text-xs text-muted">
+    <a href="/admin/listings" class="hover:text-brand">الإعلانات</a>
+    <Icon name="chevron" size={12} />
+    <span>{listing.plate_number}</span>
+  </nav>
+
+  <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="section-title flex flex-wrap items-center gap-2" dir="auto">
+        لوحة {listing.plate_number}
+        <span class:list={["chip", statusChip[listing.status]]}>{statusLabel[listing.status]}</span>
+        {
+          listing.featured === 1 && <span class="chip chip-gold"><Icon name="sparkle" size={12} /> VIP</span>
+        }
+      </h1>
+      <p class="section-sub" dir="ltr">{created} · ID #{listing.id}</p>
+    </div>
+    {
+      listing.status === "approved" && (
+        <a href={`/listings/${listing.slug}`} target="_blank" class="btn btn-outline btn-sm">
+          <Icon name="eye" size={16} /> عرض في الموقع
+        </a>
+      )
+    }
+  </div>
+
+  {error && <div class="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+
+  <div class="grid gap-5 lg:grid-cols-[1fr_1fr]">
+    <!-- البيانات العامة -->
+    <section class="card p-5">
+      <h2 class="mb-4 flex items-center gap-2 font-black">
+        <Icon name="eye" size={18} class="text-brand" /> البيانات العامة (تظهر للزوار)
+      </h2>
+      <PlateVisual number={listing.plate_number} city={listing.location} shape={listing.shape} image={listing.plate_image} />
+      <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
+        <div class="rounded-xl surface-2 p-3"><dt class="text-xs text-muted">رقم اللوحة</dt><dd class="font-black" dir="auto">{listing.plate_number}</dd></div>
+        <div class="rounded-xl surface-2 p-3"><dt class="text-xs text-muted">النوع</dt><dd class="font-black">{listing.plate_type}</dd></div>
+        <div class="rounded-xl surface-2 p-3"><dt class="text-xs text-muted">التصنيف</dt><dd class="font-black">{listing.category || "—"}</dd></div>
+        <div class="rounded-xl surface-2 p-3"><dt class="text-xs text-muted">القسم</dt><dd class="font-black">{section?.name || listing.section}</dd></div>
+        <div class="rounded-xl surface-2 p-3"><dt class="text-xs text-muted">الشكل</dt><dd class="font-black">{listing.shape === "square" ? "مربعة" : "عريضة"}</dd></div>
+        <div class="rounded-xl surface-2 p-3"><dt class="text-xs text-muted">الموقع</dt><dd class="font-black">{listing.location}</dd></div>
+        <div class="rounded-xl surface-2 p-3"><dt class="text-xs text-muted">السوم الحالي</dt><dd class="font-black text-gold" dir="ltr">{listing.current_bid.toLocaleString("en-US")} ر.س</dd></div>
+        <div class="rounded-xl surface-2 p-3"><dt class="text-xs text-muted">السعر النهائي</dt><dd class="font-black text-brand" dir="ltr">{listing.final_price.toLocaleString("en-US")} ر.س</dd></div>
+      </dl>
+      {
+        listing.notes && (
+          <div class="mt-3 rounded-xl border border-app p-3">
+            <div class="text-xs text-muted">ملاحظات البائع</div>
+            <p class="mt-1 whitespace-pre-line text-sm">{listing.notes}</p>
+          </div>
+        )
+      }
+    </section>
+
+    <!-- البيانات الخاصة -->
+    <section class="card border-brand-300 p-5 dark:border-brand-800">
+      <h2 class="mb-1 flex items-center gap-2 font-black">
+        <Icon name="shield" size={18} class="text-brand" /> البيانات الخاصة (للمشرف فقط)
+      </h2>
+      <p class="mb-4 text-xs text-muted">هذه المعلومات لا تظهر للعامة أبداً.</p>
+
+      <div class="space-y-4">
+        <div class="rounded-xl bg-brand-50 p-4 dark:bg-surface-2">
+          <div class="mb-2 flex items-center gap-2 text-sm font-black">
+            <Icon name="phone" size={16} /> رقم الجوال
+          </div>
+          <a href={`tel:${listing.phone}`} class="text-lg font-black tracking-wider text-brand" dir="ltr">
+            {listing.phone}
+          </a>
+        </div>
+
+        <div>
+          <h3 class="mb-2 text-sm font-black">صورة استمارة اللوحة (إثبات الملكية)</h3>
+          {
+            listing.ownership_form ? (
+              <a href={privateImageUrl(listing.ownership_form)} target="_blank" class="block overflow-hidden rounded-xl border border-app">
+                <img src={privateImageUrl(listing.ownership_form)} alt="استمارة اللوحة" class="max-h-64 w-full object-contain" />
+              </a>
+            ) : (
+              <p class="text-sm text-muted">لا توجد صورة</p>
+            )
+          }
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-xl surface-2 p-3">
+            <div class="text-xs text-muted">شركة تشغيل الرقم</div>
+            <div class="font-black">{listing.operator || "—"}</div>
+          </div>
+          <div class="rounded-xl surface-2 p-3">
+            <div class="text-xs text-muted">موقع الرقم</div>
+            <div class="font-black">{listing.number_location || "—"}</div>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="mb-2 text-sm font-black">صورة إثبات ملكية الرقم من شركة التشغيل</h3>
+          {
+            listing.operator_proof ? (
+              <a href={privateImageUrl(listing.operator_proof)} target="_blank" class="block overflow-hidden rounded-xl border border-app">
+                <img src={privateImageUrl(listing.operator_proof)} alt="إثبات ملكية الرقم" class="max-h-64 w-full object-contain" />
+              </a>
+            ) : (
+              <p class="text-sm text-muted">لا توجد صورة</p>
+            )
+          }
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- لوحة القرار -->
+  <section class="card mt-5 p-5">
+    <h2 class="mb-4 font-black">قرار المراجعة</h2>
+    <div class="flex flex-wrap gap-2">
+      <form method="post" data-confirm="اعتماد ونشر هذا الإعلان؟">
+        <input type="hidden" name="action" value="approve" />
+        <button class="btn btn-primary"><Icon name="check" size={17} /> اعتماد ونشر</button>
+      </form>
+      <form method="post" data-confirm="رفض هذا الإعلان؟">
+        <input type="hidden" name="action" value="reject" />
+        <button class="btn btn-soft"><Icon name="close" size={17} /> رفض</button>
+      </form>
+      <form method="post">
+        <input type="hidden" name="action" value="feature" />
+        <button class="btn btn-outline">
+          <Icon name="sparkle" size={17} /> {listing.featured ? "إلغاء تمييز VIP" : "جعله VIP"}
+        </button>
+      </form>
+      <form method="post">
+        <input type="hidden" name="action" value="sold" />
+        <button class="btn btn-soft"><Icon name="tag" size={17} /> تحديد كمباع</button>
+      </form>
+      <form method="post">
+        <input type="hidden" name="action" value="expired" />
+        <button class="btn btn-soft"><Icon name="clock" size={17} /> تحديد كمنتهي</button>
+      </form>
+      <form method="post">
+        <input type="hidden" name="action" value="pending" />
+        <button class="btn btn-soft"><Icon name="arrow" size={17} /> إعادة للمراجعة</button>
+      </form>
+      <form method="post" class="ms-auto" data-confirm="سيتم حذف الإعلان وكل المستندات نهائياً. هل أنت متأكد؟">
+        <input type="hidden" name="action" value="delete" />
+        <button class="btn btn-danger"><Icon name="trash" size={17} /> حذف الإعلان والمستندات</button>
+      </form>
+    </div>
+    {
+      listing.reviewed_at && (
+        <p class="mt-4 text-xs text-muted">
+          آخر مراجعة: {listing.reviewed_at} بواسطة {listing.reviewed_by || "مشرف"}
+        </p>
+      )
+    }
+  </section>
+</AdminBase>

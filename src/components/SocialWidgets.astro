@@ -1,0 +1,87 @@
+---
+import { env } from "../lib/cfenv.js";
+import Icon from "./Icon.astro";
+import { getSetting } from "../lib/db.js";
+
+const whatsapp = await getSetting(env, "whatsapp_number", "");
+const group = await getSetting(env, "whatsapp_group", "");
+const instagram = await getSetting(env, "instagram", "");
+const snapchat = await getSetting(env, "snapchat", "");
+const tiktok = await getSetting(env, "tiktok", "");
+const qrImage = await getSetting(env, "qr_image", "");
+const waLink = whatsapp ? `https://wa.me/${whatsapp}` : "#";
+---
+
+<div class="grid gap-4 lg:grid-cols-2">
+  <!-- خانة التواصل الاجتماعي -->
+  <div class="card p-5">
+    <div class="mb-4 flex items-center gap-2">
+      <span class="grid h-9 w-9 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-surface-2">
+        <Icon name="users" size={18} />
+      </span>
+      <div>
+        <h3 class="text-sm font-black">تابعنا على السوشيال</h3>
+        <p class="text-xs text-muted">كل جديد اللوحات أول بأول</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href={waLink} target="_blank" rel="noopener" class="btn btn-primary btn-sm">
+        <Icon name="whatsapp" size={17} /> واتساب
+      </a>
+      {
+        instagram && (
+          <a href={instagram} target="_blank" rel="noopener" class="btn btn-soft btn-sm">
+            <Icon name="instagram" size={17} /> إنستغرام
+          </a>
+        )
+      }
+      {
+        snapchat && (
+          <a href={snapchat} target="_blank" rel="noopener" class="btn btn-soft btn-sm">
+            <Icon name="snapchat" size={17} /> سناب شات
+          </a>
+        )
+      }
+      {
+        tiktok && (
+          <a href={tiktok} target="_blank" rel="noopener" class="btn btn-soft btn-sm">
+            <Icon name="tiktok" size={17} /> تيك توك
+          </a>
+        )
+      }
+    </div>
+  </div>
+
+  <!-- خانة باركود قروب الواتساب -->
+  <div class="card flex items-center gap-5 p-5">
+    <div class="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-app bg-white p-1">
+      {
+        qrImage ? (
+          <img src={`/media/qr/${qrImage}`} alt="باركود قروب الواتساب" class="h-full w-full object-contain" />
+        ) : (
+          <div class="qr-frame relative h-full w-full">
+            <span class="qr-center">WA</span>
+          </div>
+        )
+      }
+    </div>
+    <div>
+      <div class="mb-1 flex items-center gap-2">
+        <Icon name="whatsapp" size={18} class="text-brand" />
+        <h3 class="text-sm font-black">قروب الواتساب</h3>
+      </div>
+      <p class="mb-3 text-xs leading-relaxed text-muted">
+        انضم للقروب وتعرّف على اللوحات الجديدة قبل الجميع.
+      </p>
+      {
+        group ? (
+          <a href={group} target="_blank" rel="noopener" class="btn btn-outline btn-sm">
+            <Icon name="link" size={15} /> انضم للقروب
+          </a>
+        ) : (
+          <span class="chip chip-amber">الرابط قريباً</span>
+        )
+      }
+    </div>
+  </div>
+</div>

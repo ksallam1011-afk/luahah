@@ -1,0 +1,164 @@
+---
+import { env } from "../../../lib/cfenv.js";
+import AdminBase from "../../../layouts/AdminBase.astro";
+import Icon from "../../../components/Icon.astro";
+import { currentAdmin } from "../../../lib/auth.js";
+import { queryListings, setStatus, removeListing, getListing } from "../../../lib/listings.js";
+import type { ListingStatus } from "../../../lib/db.js";
+
+const admin = await currentAdmin(env, Astro.cookies);
+if (!admin) return Astro.redirect("/admin/login");
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const id = Number(form.get("id"));
+  const action = String(form.get("action") || "");
+  const listing = await getListing(env, id);
+  if (listing) {
+    if (action === "approve") await setStatus(env, id, "approved", admin.username);
+    else if (action === "reject") await setStatus(env, id, "rejected", admin.username);
+    else if (action === "delete") await removeListing(env, listing);
+  }
+  return Astro.redirect(Astro.url.pathname + Astro.url.search);
+}
+
+const statusParam = Astro.url.searchParams.get("status") || "";
+const q = Astro.url.searchParams.get("q") || "";
+const valid = ["pending", "approved", "rejected", "sold", "expired"];
+const status = valid.includes(statusParam) ? (statusParam as ListingStatus) : undefined;
+
+const listings = await queryListings(env, { status, q: q || undefined, limit: 200 });
+const tabs = [
+  { key: "", label: "الكل" },
+  { key: "pending", label: "بانتظار المراجعة" },
+  { key: "approved", label: "منشورة" },
+  { key: "rejected", label: "مرفوضة" },
+  { key: "sold", label: "مباعة" },
+  { key: "expired", label: "منتهية" },
+];
+const statusChip: Record<string, string> = {
+  pending: "chip-amber",
+  approved: "chip-green",
+  rejected: "chip-red",
+  sold: "chip-green",
+  expired: "chip-red",
+};
+const statusLabel: Record<string, string> = {
+  pending: "قيد المراجعة",
+  approved: "منشور",
+  rejected: "مرفوض",
+  sold: "مباع",
+  expired: "منتهي",
+};
+---
+
+<AdminBase title="إدارة الإعلانات">
+  <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="section-title">الإعلانات</h1>
+      <p class="section-sub">{listings.length} إعلان</p>
+    </div>
+    <form method="get" class="flex gap-2">
+      <input class="field w-56" name="q" value={q} placeholder="ابحث برقم اللوحة" />
+      {status && <input type="hidden" name="status" value={status} />}
+      <button class="btn btn-primary btn-sm"><Icon name="search" size={16} /></button>
+    </form>
+  </div>
+
+  <div class="no-scrollbar mb-5 flex gap-2 overflow-x-auto">
+    {
+      tabs.map((tab) => (
+        <a
+          href={`/admin/listings${tab.key ? `?status=${tab.key}` : ""}`}
+          class:list={["chip shrink-0", (status || "") === tab.key && "chip-brand"]}
+        >
+          {tab.label}
+        </a>
+      ))
+    }
+  </div>
+
+  <div class="card overflow-hidden">
+    {
+      listings.length ? (
+        <div class="overflow-x-auto">
+          <table class="table-app">
+            <thead>
+              <tr>
+                <th>اللوحة</th>
+                <th>النوع / القسم</th>
+                <th>الموقع</th>
+                <th>السوم / النهائي</th>
+                <th>الحالة</th>
+                <th>التاريخ</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {
+                listings.map((l) => (
+                  <tr>
+                    <td>
+                      <a href={`/admin/listings/${l.id}`} class="font-black text-brand hover:underline" dir="auto">
+                        {l.plate_number}
+                      </a>
+                      {l.featured === 1 && <span class="chip chip-gold me-1">VIP</span>}
+                    </td>
+                    <td>
+                      <div>{l.plate_type}</div>
+                      <div class="text-xs text-muted">{l.category || "—"}</div>
+                    </td>
+                    <td>{l.location}</td>
+                    <td dir="ltr">
+                      <div class="text-gold">{l.current_bid.toLocaleString("en-US")}</div>
+                      <div class="font-black">{l.final_price.toLocaleString("en-US")} ر.س</div>
+                    </td>
+                    <td>
+                      <span class:list={["chip", statusChip[l.status]]}>{statusLabel[l.status]}</span>
+                    </td>
+                    <td class="text-xs text-muted" dir="ltr">{l.created_at}</td>
+                    <td>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <a href={`/admin/listings/${l.id}`} class="btn btn-soft btn-sm" title="مراجعة">
+                          <Icon name="eye" size={15} />
+                        </a>
+                        {
+                          l.status !== "approved" && (
+                            <form method="post" data-confirm="اعتماد ونشر هذا الإعلان؟">
+                              <input type="hidden" name="id" value={l.id} />
+                              <input type="hidden" name="action" value="approve" />
+                              <button class="btn btn-primary btn-sm" title="اعتماد"><Icon name="check" size={15} /></button>
+                            </form>
+                          )
+                        }
+                        {
+                          l.status !== "rejected" && (
+                            <form method="post" data-confirm="رفض هذا الإعلان؟">
+                              <input type="hidden" name="id" value={l.id} />
+                              <input type="hidden" name="action" value="reject" />
+                              <button class="btn btn-soft btn-sm" title="رفض"><Icon name="close" size={15} /></button>
+                            </form>
+                          )
+                        }
+                        <form method="post" data-confirm="حذف الإعلان وكل مستنداته نهائياً؟">
+                          <input type="hidden" name="id" value={l.id} />
+                          <input type="hidden" name="action" value="delete" />
+                          <button class="btn btn-danger btn-sm" title="حذف"><Icon name="trash" size={15} /></button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div class="p-12 text-center">
+          <Icon name="file" size={42} class="mx-auto text-muted" />
+          <p class="mt-3 font-bold">لا توجد إعلانات</p>
+        </div>
+      )
+    }
+  </div>
+</AdminBase>

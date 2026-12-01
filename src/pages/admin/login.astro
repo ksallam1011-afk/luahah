@@ -1,0 +1,70 @@
+---
+import { env } from "../../lib/cfenv.js";
+import Base from "../../layouts/Base.astro";
+import Icon from "../../components/Icon.astro";
+import { verifyPassword } from "../../lib/crypto.js";
+import { currentAdmin, createSession, setSessionCookie } from "../../lib/auth.js";
+
+if (await currentAdmin(env, Astro.cookies)) {
+  return Astro.redirect("/admin");
+}
+
+let error = "";
+let username = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  username = String(form.get("username") || "").trim();
+  const password = String(form.get("password") || "");
+  const rows = (
+    await env.DB.prepare("SELECT id, username, password_hash FROM admins WHERE username = ?")
+      .bind(username)
+      .all()
+  ).results as Array<{ id: number; username: string; password_hash: string }>;
+  const admin = rows[0];
+
+  if (!admin || !(await verifyPassword(password, admin.password_hash))) {
+    error = "اسم المستخدم أو كلمة المرور غير صحيحة";
+  } else {
+    const token = await createSession(env, admin.id);
+    setSessionCookie(Astro.cookies, token, Astro.url.protocol === "https:");
+    return Astro.redirect("/admin");
+  }
+}
+---
+
+<Base title="دخول المشرف" noIndex>
+  <div class="mx-auto max-w-md">
+    <div class="card p-7 sm:p-9">
+      <div class="mb-6 text-center">
+        <span class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-600 text-white">
+          <Icon name="shield" size={28} />
+        </span>
+        <h1 class="mt-4 text-2xl font-black">لوحة المشرف</h1>
+        <p class="mt-1 text-sm text-muted">سجّل الدخول لإدارة الإعلانات والمنصة</p>
+      </div>
+
+      {error && (
+        <div class="mb-4 rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-bold text-red-700" role="alert">
+          {error}
+        </div>
+      )}
+
+      <form method="post" class="space-y-4">
+        <label class="block">
+          <span class="field-label">اسم المستخدم</span>
+          <input class="field" name="username" value={username} required autocomplete="username" />
+        </label>
+        <label class="block">
+          <span class="field-label">كلمة المرور</span>
+          <input class="field" type="password" name="password" required autocomplete="current-password" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">
+          <Icon name="logout" size={17} /> دخول
+        </button>
+      </form>
+
+      <p class="mt-5 text-center text-xs text-muted">هذه الصفحة مخصصة للمشرفين فقط.</p>
+    </div>
+  </div>
+</Base>

@@ -1,0 +1,26 @@
+---
+import { env } from "../lib/cfenv.js";
+import Base from "../layouts/Base.astro";
+import { getSetting } from "../lib/db.js";
+
+const text = await getSetting(env, "terms_text", "");
+const updated = new Date().toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" });
+---
+
+<Base title="الشروط والقوانين">
+  <article class="mx-auto max-w-3xl">
+    <h1 class="section-title mb-2">الشروط والقوانين</h1>
+    <p class="mb-6 text-sm text-muted">آخر تحديث: {updated}</p>
+    <div class="card p-6 leading-loose text-muted sm:p-8">
+      <p class="whitespace-pre-line">{text}</p>
+      <hr class="my-6 border-app" />
+      <h2 class="mb-2 font-black text-[var(--text)]">قواعد النشر</h2>
+      <ul class="list-disc space-y-2 pe-5 text-sm">
+        <li>يُعرض الإعلان فقط بعد مراجعة المشرف والموافقة عليه.</li>
+        <li>يُمنع نشر لوحات غير مملوكة أو مستندات مزوّرة.</li>
+        <li>للمشرف حذف أي إعلان مخالف أو منتهي دون إشعار.</li>
+        <li>البيانات الخاصة (الجوال والاستمارات وإثبات الملكية) تُحفظ لدى المشرفين فقط.</li>
+      </ul>
+    </div>
+  </article>
+</Base>

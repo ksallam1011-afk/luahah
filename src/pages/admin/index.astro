@@ -1,0 +1,125 @@
+---
+import { env } from "../../lib/cfenv.js";
+import AdminBase from "../../layouts/AdminBase.astro";
+import Icon from "../../components/Icon.astro";
+import { currentAdmin } from "../../lib/auth.js";
+import { countByStatus, queryListings } from "../../lib/listings.js";
+import { getSections } from "../../lib/db.js";
+
+if (!(await currentAdmin(env, Astro.cookies))) return Astro.redirect("/admin/login");
+
+const counts = await countByStatus(env);
+const total = Object.values(counts).reduce((a, b) => a + b, 0);
+const pending = await queryListings(env, { status: "pending", limit: 8 });
+const sections = await getSections(env, false);
+const bySection = (await Promise.all(sections.map(async (s) => ({
+  name: s.name,
+  n: (await queryListings(env, { section: s.slug, limit: 200 })).length,
+})))).filter((s) => s.n > 0);
+const maxSection = Math.max(1, ...bySection.map((s) => s.n));
+
+const stats = [
+  { label: "إجمالي الإعلانات", value: total, icon: "file", color: "text-brand" },
+  { label: "بانتظار المراجعة", value: counts.pending, icon: "clock", color: "text-amber-500" },
+  { label: "منشورة", value: counts.approved, icon: "check", color: "text-green-600" },
+  { label: "مرفوضة/منتهية", value: counts.rejected + counts.expired, icon: "close", color: "text-red-500" },
+];
+---
+
+<AdminBase title="نظرة عامة">
+  <div class="mb-7">
+    <h1 class="section-title">مرحباً بك في لوحة التحكم</h1>
+    <p class="section-sub">راجع الإعلانات واعتمدها، وأدر أقسام الموقع وإعداداته.</p>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    {
+      stats.map((s) => (
+        <div class="card flex items-center gap-4 p-5">
+          <span class:list={["grid h-12 w-12 place-items-center rounded-xl surface-2", s.color]}>
+            <Icon name={s.icon} size={24} />
+          </span>
+          <div>
+            <div class="text-2xl font-black" dir="ltr">{s.value}</div>
+            <div class="text-xs text-muted">{s.label}</div>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+
+  <div class="mt-6 grid gap-5 lg:grid-cols-[1.4fr_0.6fr]">
+    <section class="card p-5">
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="font-black">أحدث الإعلانات بانتظار المراجعة</h2>
+        <a href="/admin/listings?status=pending" class="text-sm font-bold text-brand">عرض الكل</a>
+      </div>
+      {
+        pending.length ? (
+          <div class="overflow-x-auto">
+            <table class="table-app">
+              <thead>
+                <tr>
+                  <th>رقم اللوحة</th>
+                  <th>النوع</th>
+                  <th>الموقع</th>
+                  <th>السعر</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {
+                  pending.map((l) => (
+                    <tr>
+                      <td class="font-black" dir="auto">{l.plate_number}</td>
+                      <td>{l.plate_type}</td>
+                      <td>{l.location}</td>
+                      <td dir="ltr">{l.final_price.toLocaleString("en-US")} ر.س</td>
+                      <td>
+                        <a href={`/admin/listings/${l.id}`} class="btn btn-primary btn-sm">مراجعة</a>
+                      </td>
+                    </tr>
+                  ))
+                }
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div class="py-10 text-center">
+            <Icon name="check" size={40} class="mx-auto text-green-500" />
+            <p class="mt-3 font-bold">لا توجد إعلانات بانتظار المراجعة</p>
+          </div>
+        )
+      }
+    </section>
+
+    <section class="card p-5">
+      <h2 class="mb-4 font-black">الإعلانات حسب القسم</h2>
+      {
+        bySection.length ? (
+          <div class="space-y-3">
+            {
+              bySection.map((s) => (
+                <div>
+                  <div class="mb-1 flex justify-between text-sm">
+                    <span>{s.name}</span>
+                    <span class="font-black" dir="ltr">{s.n}</span>
+                  </div>
+                  <div class="h-2 overflow-hidden rounded-full surface-2">
+                    <div class="h-full rounded-full bg-brand-600" style={`width:${(s.n / maxSection) * 100}%`}></div>
+                  </div>
+                </div>
+              ))
+            }
+          </div>
+        ) : (
+          <p class="py-6 text-center text-sm text-muted">لا توجد بيانات بعد</p>
+        )
+      }
+      <div class="mt-6 rounded-xl bg-brand-50 p-3 text-xs leading-relaxed text-brand-900 dark:bg-surface-2 dark:text-brand-200">
+        <Icon name="shield" size={16} class="mb-1" />
+        <p>لا يُنشر أي إعلان قبل موافقتك. البيانات الخاصة متاحة لك وحدك في صفحة مراجعة الإعلان.</p>
+      </div>
+    </section>
+  </div>
+</AdminBase>

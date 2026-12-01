@@ -1,0 +1,133 @@
+---
+import { env } from "../../lib/cfenv.js";
+import Base from "../../layouts/Base.astro";
+import Icon from "../../components/Icon.astro";
+import PlateVisual from "../../components/PlateVisual.astro";
+import { getListingByToken, removeListing } from "../../lib/listings.js";
+import { getSection } from "../../lib/db.js";
+
+const token = Astro.params.token || "";
+const created = Astro.url.searchParams.get("created") === "1";
+let deleted = false;
+let error = "";
+
+if (Astro.request.method === "POST") {
+  const existing = await getListingByToken(env, token);
+  if (!existing) {
+    error = "لم يتم العثور على الإعلان.";
+  } else {
+    await removeListing(env, existing);
+    deleted = true;
+  }
+}
+
+const listing = deleted ? undefined : await getListingByToken(env, token);
+const section = listing ? await getSection(env, listing.section) : undefined;
+
+const statusMap: Record<string, { label: string; cls: string; text: string }> = {
+  pending: { label: "قيد المراجعة", cls: "chip-amber", text: "سيظهر إعلانك بعد موافقة المشرف." },
+  approved: { label: "منشور", cls: "chip-green", text: "إعلانك منشور ويظهر للزوار." },
+  rejected: { label: "مرفوض", cls: "chip-red", text: "لم يُعتمد الإعلان. تواصل مع المنصة للمزيد." },
+  sold: { label: "مباع", cls: "chip-green", text: "تم بيع اللوحة." },
+  expired: { label: "منتهي", cls: "chip-red", text: "انتهت صلاحية الإعلان." },
+};
+const status = listing ? statusMap[listing.status] : undefined;
+const manageUrl = `${(Astro.site || Astro.url).origin}/manage/${token}`;
+---
+
+<Base title="إدارة إعلاني" noIndex>
+  <div class="mx-auto max-w-2xl">
+    {
+      deleted ? (
+        <div class="card p-10 text-center">
+          <Icon name="check" size={48} class="mx-auto text-brand" />
+          <h1 class="mt-4 text-xl font-black">تم حذف الإعلان</h1>
+          <p class="mt-2 text-sm text-muted">تم حذف الإعلان وكل المستندات المرتبطة به من السيرفر.</p>
+          <a href="/" class="btn btn-primary mt-5">العودة للرئيسية</a>
+        </div>
+      ) : !listing ? (
+        <div class="card p-10 text-center">
+          <Icon name="info" size={44} class="mx-auto text-muted" />
+          <h1 class="mt-4 text-xl font-black">الإعلان غير موجود</h1>
+          <p class="mt-2 text-sm text-muted">ربما تم حذفه أو أن الرابط غير صحيح.</p>
+          <a href="/" class="btn btn-primary mt-5">العودة للرئيسية</a>
+        </div>
+      ) : (
+        <>
+          {
+            created && (
+              <div class="mb-5 rounded-xl border border-green-300 bg-green-50 p-4 text-sm font-bold text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-300">
+                <Icon name="check" size={18} class="ms-1 inline" />
+                تم استلام إعلانك بنجاح. احتفظ بهذا الرابط لإدارة إعلانك أو حذفه لاحقاً.
+              </div>
+            )
+          }
+          {
+            error && (
+              <div class="mb-5 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-700" role="alert">{error}</div>
+            )
+          }
+
+          <h1 class="section-title mb-1">إدارة إعلاني</h1>
+          <p class="section-sub mb-6">من هنا تتابع حالة إعلانك وتحذفه متى أردت.</p>
+
+          <div class="card overflow-hidden">
+            <PlateVisual number={listing.plate_number} city={listing.location} shape={listing.shape} image={listing.plate_image} />
+            <div class="space-y-4 p-5">
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-lg font-black" dir="auto">{listing.plate_number}</div>
+                  <div class="text-sm text-muted">{section?.name || listing.plate_type} — {listing.location}</div>
+                </div>
+                {
+                  status && (
+                    <span class:list={["chip", status.cls]}>
+                      <Icon name={listing.status === "approved" ? "check" : "clock"} size={13} /> {status.label}
+                    </span>
+                  )
+                }
+              </div>
+
+              <p class="rounded-xl surface-2 p-3 text-sm text-muted">{status?.text}</p>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div class="rounded-xl border border-app p-3">
+                  <div class="text-xs text-muted">السوم الحالي</div>
+                  <div class="font-black text-gold" dir="ltr">{listing.current_bid.toLocaleString("en-US")} ر.س</div>
+                </div>
+                <div class="rounded-xl border border-app p-3">
+                  <div class="text-xs text-muted">السعر النهائي</div>
+                  <div class="font-black text-brand" dir="ltr">{listing.final_price.toLocaleString("en-US")} ر.س</div>
+                </div>
+              </div>
+
+              {
+                listing.status === "approved" && (
+                  <a href={`/listings/${listing.slug}`} class="btn btn-outline btn-block btn-sm">
+                    <Icon name="eye" size={16} /> عرض الإعلان
+                  </a>
+                )
+              }
+
+              <div>
+                <span class="field-label">رابط إدارة الإعلان (احتفظ به)</span>
+                <div class="flex gap-2">
+                  <input class="field" readonly value={manageUrl} dir="ltr" />
+                  <button type="button" class="btn btn-soft btn-sm" data-copy={manageUrl}>
+                    <Icon name="copy" size={16} /> نسخ
+                  </button>
+                </div>
+              </div>
+
+              <form method="post" data-confirm="سيتم حذف الإعلان وكل مستنداته نهائياً. هل أنت متأكد؟">
+                <button type="submit" class="btn btn-danger btn-block btn-sm">
+                  <Icon name="trash" size={16} /> حذف الإعلان والمستندات
+                </button>
+              </form>
+            </div>
+          </div>
+        </>
+      )
+    }
+  </div>
+</Base>

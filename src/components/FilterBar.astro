@@ -1,0 +1,94 @@
+---
+import Icon from "./Icon.astro";
+import type { Section } from "../lib/db.js";
+
+interface Props {
+  sections: Section[];
+  locations: string[];
+  values: Record<string, string>;
+  action?: string;
+}
+const { sections, locations, values, action = "/listings" } = Astro.props;
+const v = (k: string) => values[k] || "";
+---
+
+<form method="get" action={action} class="card p-4">
+  <div class="mb-4 flex items-center gap-2">
+    <Icon name="filter" size={18} class="text-brand" />
+    <h2 class="text-sm font-black">تصفية النتائج</h2>
+  </div>
+
+  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <label class="block sm:col-span-2 lg:col-span-2">
+      <span class="field-label">بحث برقم اللوحة أو المنطقة</span>
+      <div class="relative">
+        <Icon name="search" size={17} class="absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
+        <input class="field pe-10" type="search" name="q" value={v("q")} placeholder="مثال: 1234 أو الرياض" />
+      </div>
+    </label>
+
+    <label class="block">
+      <span class="field-label">القسم</span>
+      <select class="field" name="section" data-auto-submit>
+        <option value="">كل الأقسام</option>
+        {
+          sections.map((s) => (
+            <option value={s.slug} selected={v("section") === s.slug}>
+              {s.name}
+            </option>
+          ))
+        }
+      </select>
+    </label>
+
+    <label class="block">
+      <span class="field-label">الشكل</span>
+      <select class="field" name="shape" data-auto-submit>
+        <option value="">الكل</option>
+        <option value="wide" selected={v("shape") === "wide"}>عريضة</option>
+        <option value="square" selected={v("shape") === "square"}>مربعة</option>
+      </select>
+    </label>
+
+    <label class="block">
+      <span class="field-label">الموقع</span>
+      <select class="field" name="location" data-auto-submit>
+        <option value="">كل المناطق</option>
+        {
+          locations.map((loc) => (
+            <option value={loc} selected={v("location") === loc}>
+              {loc}
+            </option>
+          ))
+        }
+      </select>
+    </label>
+
+    <label class="block">
+      <span class="field-label">السعر من</span>
+      <input class="field" type="number" min="0" name="minPrice" value={v("minPrice")} placeholder="0" />
+    </label>
+
+    <label class="block">
+      <span class="field-label">السعر إلى</span>
+      <input class="field" type="number" min="0" name="maxPrice" value={v("maxPrice")} placeholder="أي سعر" />
+    </label>
+
+    <label class="block sm:col-span-2">
+      <span class="field-label">الترتيب</span>
+      <select class="field" name="sort" data-auto-submit>
+        <option value="newest" selected={v("sort") === "newest"}>الأحدث</option>
+        <option value="price-asc" selected={v("sort") === "price-asc"}>السعر: الأقل أولاً</option>
+        <option value="price-desc" selected={v("sort") === "price-desc"}>السعر: الأعلى أولاً</option>
+        <option value="bid-desc" selected={v("sort") === "bid-desc"}>أعلى سوم</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="mt-4 flex flex-wrap gap-2">
+    <button type="submit" class="btn btn-primary btn-sm">
+      <Icon name="search" size={16} /> بحث
+    </button>
+    <a href={action} class="btn btn-soft btn-sm">إعادة ضبط</a>
+  </div>
+</form>

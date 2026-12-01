@@ -1,0 +1,188 @@
+---
+import { env } from "../lib/cfenv.js";
+import Icon from "./Icon.astro";
+import { currentAdmin } from "../lib/auth.js";
+import { getSetting } from "../lib/db.js";
+
+const path = Astro.url.pathname;
+const admin = await currentAdmin(env, Astro.cookies);
+const brand = await getSetting(env, "brand", "luahah.sa");
+const siteName = await getSetting(env, "site_name", "لوحات مميزة");
+const marquee = await getSetting(env, "marquee", "");
+const instagram = await getSetting(env, "instagram", "");
+const snapchat = await getSetting(env, "snapchat", "");
+const tiktok = await getSetting(env, "tiktok", "");
+
+const links = [
+  { href: "/", label: "الرئيسية", icon: "home", match: (p: string) => p === "/" },
+  { href: "/about", label: "من نحن", icon: "info", match: (p: string) => p === "/about" },
+  { href: "/add", label: "أضف لوحتك", icon: "plus", match: (p: string) => p === "/add" },
+  { href: "/notifications", label: "التنبيهات", icon: "bell", match: (p: string) => p === "/notifications" },
+  { href: "/commission", label: "دفع العمولة", icon: "percent", match: (p: string) => p === "/commission" },
+  { href: "/faq", label: "الأسئلة الشائعة", icon: "question", match: (p: string) => p === "/faq" },
+];
+---
+
+<header class="sticky top-0 z-30">
+  <!-- الشريط العلوي -->
+  <div class="bg-brand-700 text-white">
+    <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-1.5 text-[0.78rem]">
+      <div class="flex shrink-0 items-center gap-2.5">
+        {
+          instagram && (
+            <a href={instagram} target="_blank" rel="noopener" aria-label="إنستغرام" class="opacity-90 hover:opacity-100">
+              <Icon name="instagram" size={16} />
+            </a>
+          )
+        }
+        {
+          snapchat && (
+            <a href={snapchat} target="_blank" rel="noopener" aria-label="سناب شات" class="opacity-90 hover:opacity-100">
+              <Icon name="snapchat" size={16} />
+            </a>
+          )
+        }
+        {
+          tiktok && (
+            <a href={tiktok} target="_blank" rel="noopener" aria-label="تيك توك" class="opacity-90 hover:opacity-100">
+              <Icon name="tiktok" size={16} />
+            </a>
+          )
+        }
+      </div>
+      <div class="marquee flex-1">
+        <div class="marquee__track">
+          <span>{marquee}</span>
+          <span>✦ {siteName}</span>
+          <span>{marquee}</span>
+          <span>✦ {brand}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- الشريط الرئيسي -->
+  <div class="surface border-b border-app">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
+      <div class="flex items-center gap-2">
+        <a href="/" class="flex items-center gap-2.5" aria-label={siteName}>
+          <span class="grid h-10 w-10 place-items-center rounded-xl border-2 border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400">
+            <span class="text-xl font-black leading-none">ل</span>
+          </span>
+          <span class="hidden leading-tight sm:block">
+            <span class="block text-sm font-black text-brand-600 dark:text-brand-400">منصة لوحة</span>
+            <span class="block text-[0.7rem] text-muted" dir="ltr">{brand}</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          data-theme-toggle
+          class="social-icon"
+          aria-label="تبديل الوضع الليلي"
+          title="تبديل الوضع الليلي"
+        >
+          <span data-theme-label>ليلي</span>
+          <Icon name="moon" size={15} />
+        </button>
+
+        {admin ? (
+          <a href="/admin" class="btn btn-primary btn-sm hidden sm:inline-flex">
+            <Icon name="shield" size={16} /> لوحة المشرف
+          </a>
+        ) : (
+          <a href="/admin/login" class="btn btn-outline btn-sm hidden sm:inline-flex">
+            تسجيل الدخول
+          </a>
+        )}
+
+        <a href="/add" class="btn btn-primary btn-sm hidden md:inline-flex">
+          <Icon name="plus" size={16} /> أضف لوحتك
+        </a>
+
+        <button
+          type="button"
+          data-drawer-open
+          class="social-icon"
+          aria-label="فتح القائمة"
+          aria-expanded="false"
+        >
+          <Icon name="menu" size={20} />
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- القائمة الجانبية -->
+<div id="app-overlay" class="overlay"></div>
+<aside id="app-drawer" class="drawer" aria-label="القائمة الرئيسية">
+  <div class="mb-5 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <span class="grid h-9 w-9 place-items-center rounded-lg bg-brand-600 text-lg font-black text-white">ل</span>
+      <div class="leading-tight">
+        <div class="text-sm font-black text-brand-600 dark:text-brand-400">منصة لوحة</div>
+        <div class="text-[0.7rem] text-muted" dir="ltr">{brand}</div>
+      </div>
+    </div>
+    <button type="button" data-drawer-close class="social-icon" aria-label="إغلاق القائمة">
+      <Icon name="close" size={18} />
+    </button>
+  </div>
+
+  <nav class="space-y-1">
+    {
+      links.map((link) => (
+        <a
+          href={link.href}
+          class:list={["drawer-link", { "is-active": link.match(path) }]}
+        >
+          <span>{link.label}</span>
+          <Icon name={link.icon} size={18} />
+        </a>
+      ))
+    }
+    {
+      admin ? (
+        <>
+          <div class="my-3 border-t border-app"></div>
+          <a href="/admin" class:list={["drawer-link", { "is-active": path.startsWith("/admin") }]}>
+            <span>لوحة المشرف</span>
+            <Icon name="shield" size={18} />
+          </a>
+          <form method="post" action="/admin/logout">
+            <button type="submit" class="drawer-link w-full text-start">
+              <span>تسجيل الخروج</span>
+              <Icon name="logout" size={18} />
+            </button>
+          </form>
+        </>
+      ) : (
+        <a href="/admin/login" class="drawer-link">
+          <span>تسجيل الدخول</span>
+          <Icon name="shield" size={18} />
+        </a>
+      )
+    }
+  </nav>
+
+  <div class="mt-8 rounded-xl bg-brand-50 p-3 text-center text-xs text-brand-800 dark:bg-surface-2 dark:text-brand-300">
+    <Icon name="shield" size={18} class="mx-auto mb-1" />
+    بيانات الملكية والجوال محفوظة للمشرفين فقط
+  </div>
+</aside>
+
+<!-- شريط الموبايل السفلي -->
+<div class="mobile-bar">
+  <div class="mobile-bar__inner text-sm font-bold">
+    <button type="button" data-drawer-open class="grid h-8 w-8 place-items-center rounded-full surface-2" aria-label="القائمة">
+      <Icon name="menu" size={16} />
+    </button>
+    <span class="px-1" dir="ltr">{brand}</span>
+    <a href="/add" class="grid h-8 w-8 place-items-center rounded-full bg-brand-600 text-white" aria-label="أضف لوحتك">
+      <Icon name="plus" size={16} />
+    </a>
+  </div>
+</div>

@@ -1,0 +1,138 @@
+---
+import { env } from "../../lib/cfenv.js";
+import Base from "../../layouts/Base.astro";
+import Icon from "../../components/Icon.astro";
+import PlateVisual from "../../components/PlateVisual.astro";
+import ListingCard from "../../components/ListingCard.astro";
+import { getListingBySlug, queryListings, incrementViews } from "../../lib/listings.js";
+import { getSection, getSetting } from "../../lib/db.js";
+
+const slug = Astro.params.slug || "";
+const listing = await getListingBySlug(env, slug);
+
+if (!listing || listing.status !== "approved") {
+  return Astro.redirect("/listings");
+}
+
+await incrementViews(env, listing.id);
+const section = await getSection(env, listing.section);
+const related = (await queryListings(env, {
+  status: "approved",
+  section: listing.section,
+  limit: 4,
+})).filter((item) => item.id !== listing.id);
+
+const whatsapp = await getSetting(env, "whatsapp_number", "");
+const waText = encodeURIComponent(`السلام عليكم، أريد الاستفسار عن اللوحة رقم ${listing.plate_number}`);
+const waLink = whatsapp ? `https://wa.me/${whatsapp}?text=${waText}` : "/listings";
+const date = new Date(listing.created_at.replace(" ", "T") + "Z").toLocaleDateString("ar-SA", {
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+});
+---
+
+<Base title={`لوحة ${listing.plate_number}`} description={`لوحة ${listing.plate_number} — ${listing.plate_type} في ${listing.location}`}>
+  <nav class="mb-5 flex items-center gap-1.5 text-xs text-muted">
+    <a href="/" class="hover:text-brand">الرئيسية</a>
+    <Icon name="chevron" size={12} />
+    <a href="/listings" class="hover:text-brand">اللوحات</a>
+    <Icon name="chevron" size={12} />
+    <span>{listing.plate_number}</span>
+  </nav>
+
+  <div class="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+    <!-- الصورة -->
+    <div class="card overflow-hidden">
+      <div class="relative">
+        {
+          listing.featured === 1 && (
+            <span class="vip-badge"><Icon name="sparkle" size={13} /> لوحة مميزة</span>
+          )
+        }
+        <PlateVisual
+          number={listing.plate_number}
+          city={listing.location}
+          shape={listing.shape}
+          image={listing.plate_image}
+          class="py-8"
+        />
+      </div>
+      <div class="flex flex-wrap gap-2 border-t border-app p-4">
+        <span class="chip chip-brand"><Icon name="tag" size={13} /> {listing.plate_type}</span>
+        {listing.category && <span class="chip">{listing.category}</span>}
+        <span class="chip"><Icon name="wide" size={13} /> {listing.shape === "square" ? "مربعة" : "عريضة"}</span>
+        {section && <span class="chip">{section.name}</span>}
+      </div>
+    </div>
+
+    <!-- التفاصيل -->
+    <div class="card p-5 sm:p-6">
+      <div class="mb-5 flex items-start justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-black" dir="auto">{listing.plate_number}</h1>
+          <p class="mt-1 flex items-center gap-1.5 text-sm text-muted">
+            <Icon name="map" size={15} /> {listing.location || "غير محدد"}
+          </p>
+        </div>
+        <span class="chip chip-green"><Icon name="check" size={13} /> معتمد</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div class="rounded-xl surface-2 p-4">
+          <div class="text-xs text-muted">السوم الحالي</div>
+          <div class="mt-1 text-2xl font-black text-gold" dir="ltr">
+            {listing.current_bid.toLocaleString("en-US")}
+            <span class="text-xs">ر.س</span>
+          </div>
+        </div>
+        <div class="rounded-xl surface-2 p-4">
+          <div class="text-xs text-muted">السعر النهائي</div>
+          <div class="mt-1 text-2xl font-black text-brand" dir="ltr">
+            {listing.final_price.toLocaleString("en-US")}
+            <span class="text-xs">ر.س</span>
+          </div>
+        </div>
+      </div>
+
+      {
+        listing.notes && (
+          <div class="mt-4 rounded-xl border border-app p-4">
+            <h2 class="mb-2 text-sm font-black">ملاحظات البائع</h2>
+            <p class="whitespace-pre-line text-sm leading-relaxed text-muted">{listing.notes}</p>
+          </div>
+        )
+      }
+
+      <div class="mt-5 grid gap-2">
+        <a href={waLink} target="_blank" rel="noopener" class="btn btn-primary btn-block">
+          <Icon name="whatsapp" size={18} /> تواصل عبر المنصة
+        </a>
+        <a href="/add" class="btn btn-outline btn-block">
+          <Icon name="plus" size={17} /> أضف لوحتك للبيع
+        </a>
+      </div>
+
+      <div class="mt-5 flex items-start gap-2 rounded-xl bg-brand-50 p-3 text-xs leading-relaxed text-brand-800 dark:bg-surface-2 dark:text-brand-300">
+        <Icon name="shield" size={16} class="mt-0.5 shrink-0" />
+        <p>رقم الجوال ومستندات الملكية محفوظة لدى المشرفين ولا تُعرض للعامة حفاظاً على خصوصيتك.</p>
+      </div>
+
+      <div class="mt-4 flex items-center justify-between border-t border-app pt-4 text-xs text-muted">
+        <span>تاريخ الإعلان: {date}</span>
+        <span class="flex items-center gap-1"><Icon name="eye" size={14} /> {listing.views} مشاهدة</span>
+      </div>
+    </div>
+  </div>
+
+  {
+    related.length > 0 && (
+      <section class="mt-12">
+        <h2 class="section-title mb-6">لوحات مشابهة</h2>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {related.map((item) => <ListingCard listing={item} />)}
+        </div>
+      </section>
+    )
+  }
+</Base>
